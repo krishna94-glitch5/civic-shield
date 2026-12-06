@@ -7,10 +7,26 @@ import complaintsRouter from "./routes/complaints.js";
 dotenv.config();
 
 const app = express();
-app.use(cors());
+
+const allowedOrigins = [
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, cb) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return cb(null, true);
+      }
+      cb(new Error("Not allowed by CORS"));
+    },
+    credentials: true,
+  })
+);
 app.use(express.json());
 
-// Health check
 app.get("/api/health", async (req, res) => {
   try {
     const depts = await pool.query("SELECT * FROM departments");
@@ -26,10 +42,8 @@ app.get("/api/health", async (req, res) => {
   }
 });
 
-// Complaint endpoints
 app.use("/api/complaints", complaintsRouter);
 
-// Clean JSON errors for invalid uploads (e.g., >5MB or non-image files)
 app.use((err, req, res, next) => {
   if (err) {
     return res.status(400).json({ error: err.message });
